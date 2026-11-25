@@ -67,7 +67,7 @@ class PgeGasCollector(Collector):
     native_resolution_s = 86400
     # Checking more often than daily costs one login and catches a late
     # posting sooner.
-    check_every_s = 6 * 3600
+    check_every_s = 12 * 3600
 
     def __init__(self, username: str, password: str, login_file: Path):
         super().__init__()

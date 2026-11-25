@@ -266,7 +266,7 @@ portal's JS bundle; they are not publicly documented.
 
 The `pge_gas` collector signs in to pge.com with `PGE_USERNAME` /
 `PGE_PASSWORD` (through the [opower][opower] library Home Assistant uses)
-every 6 hours and re-reads the last 30 days of daily gas use, so late or
+every 12 hours and re-reads the last 30 days of daily gas use, so late or
 corrected days fill in by themselves. PG&E posts each day 1–2 days late.
 
 PG&E asks for a texted or emailed code the first time a device signs in.
