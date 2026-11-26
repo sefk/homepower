@@ -49,12 +49,16 @@ restart "$APP"
 (( restart_grafana )) && restart "$GRAFANA"
 
 echo "==> waiting for :$PORT"
-for _ in $(seq 1 30); do
-  if curl -fs -o /dev/null "http://localhost:$PORT/"; then
+# Time-based, with a per-probe timeout so one hung request can't eat the window.
+deadline=$((SECONDS + 30))
+last="no probe ran"
+while (( SECONDS < deadline )); do
+  if last="$(curl -fsS --max-time 3 -o /dev/null "http://localhost:$PORT/" 2>&1)"; then
     echo "up: $(git log --oneline -1)"
     exit 0
   fi
   sleep 1
 done
-echo "app did not answer on :$PORT within 30s; see var/log/homepower.log" >&2
+echo "app did not answer on :$PORT within 30s (last probe: ${last:-no output}); see var/log/homepower.log" >&2
+tail -n 15 var/log/homepower.log >&2 || true
 exit 1
