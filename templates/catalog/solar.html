@@ -70,15 +70,15 @@ const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
 const ink2 = dark ? "#c3c2b7" : "#52514e";
 const grid = dark ? "#2c2c2a" : "#e1e0d9";
 const baseline = dark ? "#383835" : "#c3c2b7";
-const seriesColors = {
-  production_w: dark ? "#3987e5" : "#2a78d6",
-  consumption_w: dark ? "#d95926" : "#eb6834",
-};
+// one color per line (by position), so several arrays/meters stay distinguishable
+const seriesColors = dark
+  ? ["#3987e5", "#d95926", "#199e70", "#b585e0"]
+  : ["#2a78d6", "#eb6834", "#1baf7a", "#8a5cc7"];
 
 fetch("{% url 'catalog:solar_data' %}?date={{ day|date:'Y-m-d' }}&range={{ range }}")
   .then((r) => r.json())
   .then(({ traces }) => {
-    const plotTraces = traces.map((t) => ({
+    const plotTraces = traces.map((t, i) => ({
       x: t.x,
       y: t.y,
       name: t.name,
@@ -87,7 +87,7 @@ fetch("{% url 'catalog:solar_data' %}?date={{ day|date:'Y-m-d' }}&range={{ range
       connectgaps: false, // gaps render as gaps — the whole point
       line: {
         width: 2,
-        color: seriesColors[t.metric] || (dark ? "#199e70" : "#1baf7a"),
+        color: seriesColors[i % seriesColors.length],
         // coarse sources look coarse: stepped, never smoothed
         shape: t.stepped ? "hv" : "linear",
       },

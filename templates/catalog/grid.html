@@ -177,12 +177,15 @@ const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
 const ink2 = dark ? "#c3c2b7" : "#52514e";
 const grid = dark ? "#2c2c2a" : "#e1e0d9";
 const baseline = dark ? "#383835" : "#c3c2b7";
-const demandColor = dark ? "#d95926" : "#eb6834";
+// one color per line (by position); a lone demand line keeps the consumption orange
+const seriesColors = dark
+  ? ["#d95926", "#3987e5", "#199e70", "#b585e0"]
+  : ["#eb6834", "#2a78d6", "#1baf7a", "#8a5cc7"];
 
 fetch("{% url 'catalog:grid_data' %}?date={{ day|date:'Y-m-d' }}&range={{ range }}")
   .then((r) => r.json())
   .then(({ traces }) => {
-    const plotTraces = traces.map((t) => ({
+    const plotTraces = traces.map((t, i) => ({
       x: t.x,
       y: t.y,
       name: t.name,
@@ -191,7 +194,7 @@ fetch("{% url 'catalog:grid_data' %}?date={{ day|date:'Y-m-d' }}&range={{ range 
       connectgaps: false, // gaps render as gaps
       line: {
         width: 2,
-        color: demandColor,
+        color: seriesColors[i % seriesColors.length],
         shape: t.stepped ? "hv" : "linear",
       },
       hovertemplate: "%{y:.0f} W · %{x|%H:%M:%S}<extra></extra>",
