@@ -1,13 +1,19 @@
 # Operations
 
-## launchd install (studio)
+## launchd install
 
-The services on studio run as system LaunchDaemons in
-`/Library/LaunchDaemons/` (user `sefk`, started at boot, no GUI login
-needed). The plists in `ops/` are the same minus the `UserName`/`GroupName`
-and `HOME` keys that the daemon copies add. Restarting one needs `sudo`.
+The services run as system LaunchDaemons in `/Library/LaunchDaemons/`
+(user `sefk`, started at boot, no GUI login needed). The plists in `ops/`
+are the same minus the `UserName`/`GroupName` and `HOME` keys that the
+daemon copies add. Installing or restarting one needs `sudo`.
 
-Deploy the working tree (tests, migrate, restart, wait until it answers):
+`bin/deploy` installs any of the three daemons (app, Grafana, backup) that
+launchd doesn't have loaded, adding those keys as it copies the plist into
+place, so the first deploy on a new host sets everything up. Daemons that
+are already loaded are only restarted; to pick up an edited `ops/` plist,
+`sudo launchctl bootout system/<label>` first and deploy again.
+
+Deploy the working tree (tests, migrate, install, restart, wait until it answers):
 
 ```sh
 bin/deploy              # restarts the app and Grafana; --no-grafana, --no-test to skip

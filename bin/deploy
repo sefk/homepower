@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Deploy the working tree to the live studio services: test, migrate,
+# Deploy the working tree to this host's live services: test, migrate,
+# install any daemon that isn't loaded yet (first deploy on a new host),
 # restart the app, and wait until it answers. Run from anywhere.
 #
 #   bin/deploy              tests, migrate, restart the app and Grafana
@@ -15,6 +16,7 @@ cd "$(dirname "$0")/.."
 
 APP=com.sefk.homepower
 GRAFANA=com.sefk.grafana
+BACKUP=com.sefk.homepower-backup
 PORT="${HOMEPOWER_PORT:-8425}"
 
 run_tests=1
@@ -39,6 +41,36 @@ fi
 
 echo "==> migrate"
 uv run python manage.py migrate --noinput
+
+# Write ops/<label>.plist as a system daemon plist to $2: the ops copies leave
+# out who the daemon runs as, so add UserName/GroupName and HOME here.
+render_plist() {
+  cp "ops/$1.plist" "$2"
+  plutil -insert UserName -string "$(id -un)" "$2"
+  plutil -insert GroupName -string "$(id -gn)" "$2"
+  plutil -extract EnvironmentVariables raw "$2" >/dev/null 2>&1 \
+    || plutil -insert EnvironmentVariables -dictionary "$2"
+  plutil -insert EnvironmentVariables.HOME -string "$HOME" "$2"
+}
+
+# First deploy on a host (or after a bootout): install and load any daemon
+# launchd doesn't know about. Loaded ones are left alone; restart() handles them.
+install_missing() {
+  local label="$1" dest="/Library/LaunchDaemons/$1.plist" tmp
+  sudo launchctl print "system/$label" >/dev/null 2>&1 && return 0
+  echo "==> install $label"
+  tmp="$(mktemp)"
+  render_plist "$label" "$tmp"
+  sudo install -o root -g wheel -m 644 "$tmp" "$dest"
+  rm -f "$tmp"
+  # bootout leaves a "disabled" mark that makes bootstrap refuse; clear it.
+  sudo launchctl enable "system/$label"
+  sudo launchctl bootstrap system "$dest"
+}
+
+for label in "$APP" "$GRAFANA" "$BACKUP"; do
+  install_missing "$label"
+done
 
 restart() {
   echo "==> restart $1"
