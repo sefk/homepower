@@ -95,9 +95,17 @@ def enabled_collectors() -> list[Collector]:
     else:
         logger.warning("navien: no NaviLink login in .env, collector disabled")
     if settings.MACMON_PATH:
-        collectors.append(MacmonCollector(macmon_path=settings.MACMON_PATH))
+        collectors.append(
+            MacmonCollector("daphne", "Daphne", macmon_path=settings.MACMON_PATH)
+        )
     else:
-        logger.warning("studio: macmon not installed, collector disabled")
+        logger.warning("daphne: macmon not installed, collector disabled")
+    if settings.MACMON_STUDIO_URL:
+        collectors.append(
+            MacmonCollector("studio", "Studio", url=settings.MACMON_STUDIO_URL)
+        )
+    else:
+        logger.warning("studio: no MACMON_STUDIO_URL in .env, collector disabled")
     if settings.NUT_HOST:
         collectors.append(
             NutCollector(host=settings.NUT_HOST, ups=settings.NUT_UPS_NAME)

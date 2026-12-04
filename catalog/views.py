@@ -189,6 +189,7 @@ HOME_LIVE = {
     "hottub": ("hottub_est", "power_w"),
     "navien": ("navien", "power_w"),
     "studio": ("studio", "power_w"),
+    "daphne": ("daphne", "power_w"),
     "closet": ("closet", "power_w"),
 }
 
@@ -295,7 +296,7 @@ def _unmetered_avg(stats):
     day's own means, then those are averaged, so a load that only started
     recording last week narrows the window instead of blocking the number.
     None when fewer than HOME_UNMETERED_MIN_DAYS days qualify."""
-    inputs = ("solaredge", "envoy", "grid", "ev", "hottub", "navien", "studio", "closet")
+    inputs = ("solaredge", "envoy", "grid", "ev", "hottub", "navien", "studio", "daphne", "closet")
     values = []
     for day in zip(*(stats[k] for k in inputs)):
         if any(sec < HOME_AVG_FULL_COVERAGE * 3600 for _, sec in day):
@@ -315,7 +316,7 @@ def _with_derived(vals, strict=False):
     parts = [vals["solaredge"], vals["envoy"], vals["grid"]]
     vals["solar"] = None if None in parts[:2] else parts[0] + parts[1]
     vals["house"] = None if None in parts else sum(parts)
-    metered = [vals[k] for k in ("ev", "hottub", "navien", "studio", "closet")]
+    metered = [vals[k] for k in ("ev", "hottub", "navien", "studio", "daphne", "closet")]
     # Live, a load with no reading is left out of the subtraction. Averages
     # are stricter: subtracting a mean that covers a different stretch of
     # time than the house mean would be arithmetic across windows.
@@ -401,7 +402,8 @@ def home(request):
             "ev": grafana.url(request, "homepower-sinks", loads="Tesla"),
             "hottub": grafana.url(request, "homepower-sinks", loads="Hot Tub (estimated)"),
             "navien": grafana.url(request, "homepower-sinks", loads="Water Heater"),
-            "studio": grafana.url(request, "homepower-sinks", loads="Mac Studio"),
+            "studio": grafana.url(request, "homepower-sinks", loads="Studio"),
+            "daphne": grafana.url(request, "homepower-sinks", loads="Daphne"),
             "closet": grafana.url(request, "homepower-sinks", loads="Network Closet"),
             "unmetered": grafana.url(request, "homepower-sink-summary"),
             "gas": grafana.url(request, "homepower-gas"),

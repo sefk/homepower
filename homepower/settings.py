@@ -1,7 +1,7 @@
 """
 Django settings for the 635 Central home power monitor.
 
-One process on studio, LAN-only, SQLite. Secrets come from `.env`
+One process on daphne, LAN-only, SQLite. Secrets come from `.env`
 (gitignored) via python-dotenv; see README for the expected keys.
 """
 
@@ -117,15 +117,19 @@ SOLAREDGE_TOKEN_FILE = VAR_DIR / "solaredge_token.json"
 NAVIEN_USERNAME = os.environ.get("NAVIEN_USERNAME", "")
 NAVIEN_PASSWORD = os.environ.get("NAVIEN_PASSWORD", "")
 
-# Mac Studio (this host). macmon (`brew install macmon`) reads system
-# power without sudo; launchd's PATH lacks Homebrew, hence the fallback.
-# The collector is disabled when no macmon binary is found.
+# The two Mac Studios. Daphne is this host: macmon (`brew install macmon`)
+# reads system power without sudo; launchd's PATH lacks Homebrew, hence
+# the fallback. Disabled when no macmon binary is found.
 MACMON_PATH = (
     os.environ.get("MACMON_PATH")
     or shutil.which("macmon")
     or shutil.which("macmon", path="/opt/homebrew/bin")
     or ""
 )
+# Studio is read over the LAN from its own `macmon serve` daemon
+# (`sudo macmon serve --install -p 9425` there), e.g.
+# http://studio.local:9425/json. Blank disables the collector.
+MACMON_STUDIO_URL = os.environ.get("MACMON_STUDIO_URL", "")
 
 # Network Closet: the UPS behind the switch and the Synology, read over
 # NUT (port 3493) from the Synology. This host's IP must be under DSM's

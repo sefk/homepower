@@ -206,6 +206,7 @@ class TestHome:
         content = resp.content.decode()
         assert "Main house solar" in content
         assert "Network closet" in content
+        assert "Studio" in content and "Daphne" in content
         assert "—" in content  # no data reads as unknown, not zero
 
     def test_shows_fresh_reading_and_house_load(self, db, client):
@@ -291,7 +292,7 @@ class TestHomeHourOfDayAverage:
 class TestHomeUnmetered:
     LEVELS = {  # slug -> watts for each hour seen
         "solaredge": 1000, "envoy": 500, "eagle": 1000,  # house load 2,500 W
-        "tesla": 100, "hottub_est": 200, "navien": 300, "studio": 400, "closet": 500,
+        "tesla": 100, "hottub_est": 200, "navien": 300, "studio": 300, "daphne": 100, "closet": 500,
     }
 
     def _seed(self, days):
@@ -311,7 +312,7 @@ class TestHomeUnmetered:
                 Sample.objects.create(series=s, ts=start, duration_s=3600, value=float(watts))
 
     def test_averaged_over_the_days_every_input_was_seen(self, db, client):
-        self._seed(days=5)  # all eight started only five days ago
+        self._seed(days=5)  # every input started only five days ago
         content = client.get("/").content.decode()
         assert "/ 1.00" in content  # 2,500 W house - 1,500 W metered
         assert "5-day avg" in content

@@ -1,6 +1,6 @@
 # 635 Central Home Power Monitor
 
-One Django process on `studio` that collects telemetry from the
+One Django process on `daphne` that collects telemetry from the
 property's four metering systems, stores it in SQLite at native
 resolution, and serves an opinionated catalog of analyses on the LAN.
 See the [PRD][prd] for the full brief and the design invariants
@@ -13,9 +13,12 @@ every ~8s. The **SolarEdge cloud collector** (main array, 15-min) and
 the **Tesla Fleet API collector** (EV charging; polls slowly while
 idle and caps its monthly requests to stay inside Tesla's $10 API
 credit) ship key-gated — each stays disabled until its `.env`
-credentials are set. The **Mac Studio collector** reads this host's own
-power draw through [macmon][macmon] (`brew install macmon`, no sudo)
-every minute, and stays disabled if macmon isn't installed. The **Navien
+credentials are set. The **Mac Studio collector** reads the two Mac
+Studios' power draw through [macmon][macmon] (`brew install macmon`, no
+sudo) every minute: `daphne`, this host, by running macmon directly
+(disabled if it isn't installed), and `studio` over the LAN from the
+`macmon serve` daemon there (disabled until `MACMON_STUDIO_URL` is set;
+see [ops][ops-studio]). The **Navien
 collector** reads the heat pump water heater's draw (compressor and
 elements) each minute over the NaviLink app's MQTT channel, through the
 unofficial [nwp500-python][nwp500]; it stays disabled until its login is
@@ -52,6 +55,7 @@ PGE_USERNAME=you@example.com       # pge.com login, for gas; then run `manage.py
 PGE_PASSWORD=...
 NAVIEN_USERNAME=you@example.com    # NaviLink app login (water heater)
 NAVIEN_PASSWORD=...
+MACMON_STUDIO_URL=http://studio.local:9425/json  # studio's `macmon serve`; see ops/README.md
 NUT_HOST=synology.local            # Synology's UPS server; this host must be under DSM's UPS > Permitted DiskStation Devices
 # optional overrides:
 # NUT_UPS_NAME=ups
@@ -157,4 +161,5 @@ For boot-time operation under `launchd`, see [ops/README.md][ops].
 [ops]: ops/README.md
 [uv]: https://docs.astral.sh/uv/
 [macmon]: https://github.com/vladkens/macmon
+[ops-studio]: ops/README.md#studios-power-meter
 [nwp500]: https://github.com/eman/nwp500-python

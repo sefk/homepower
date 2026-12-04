@@ -307,7 +307,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Mac Studio"
+              "options": "Studio"
             },
             "properties": [
               {
@@ -315,6 +315,21 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "#B877D9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Daphne"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8F3BB8"
                 }
               }
             ]

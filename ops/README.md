@@ -56,7 +56,7 @@ sudo launchctl bootout system/com.sefk.homepower        # stop + unload
 ## Grafana (live dashboards)
 
 Grafana reads the same SQLite database directly and serves real-time
-dashboards on **http://studio.local:3425/grafana/**. It only ever reads: the SQLite
+dashboards on **http://daphne.local:3425/grafana/**. It only ever reads: the SQLite
 datasource plugin forces `_pragma=query_only(1)`, so the Django process stays
 the single writer. Nothing about the collectors changes to support it.
 
@@ -111,7 +111,7 @@ state Grafana owns and git doesn't.
   production over all backfilled history
 - **Sinks** — where it goes: house load (derived as solar + grid) and
   export, the always-on floor, the 4–9pm share, each separately metered
-  load on its own chart (the Tesla, the Mac Studio, the network closet's UPS and the water heater;
+  load on its own chart (the Tesla, the two Mac Studios, the network closet's UPS and the water heater;
   any non-solar/grid/gas power series joins automatically, and the Loads
   picker at the top chooses which to show; Aggregate averages them into
   15-minute to 1-day buckets, Auto going daily beyond 10 days), a load
@@ -254,7 +254,7 @@ source .env
 curl -u "$EAGLE_CLOUD_ID:$EAGLE_INSTALL_CODE" -H "Content-Type: text/xml" \
   -d "<Command><Name>uploader_add</Name><Id>0x$(date +%s)</Id>\
 <uploader>homepower</uploader><provider>homepower</provider>\
-<description>homepower on studio</description><format>XML:RAW</format>\
+<description>homepower on daphne</description><format>XML:RAW</format>\
 <hostname>10.10.0.200</hostname><url>//ingest/eagle/</url><port>8425</port>\
 <enabled>Y</enabled><uploadSize>0</uploadSize><protocol>http</protocol>\
 <compression>N</compression><encode>N</encode><UploadPeriod></UploadPeriod>\
@@ -360,6 +360,23 @@ logic in `billing/rates.py`):
 
 Winter prices at tier 2 when PG&E reports a tier-2 rate for the date,
 otherwise tier 1; summer is always tier 1.
+
+## Studio's power meter
+
+`daphne` measures itself; `studio`, the other Mac Studio, is read over
+the LAN from macmon's own HTTP server. One-time, on studio:
+
+```sh
+brew install macmon
+sudo macmon serve --install -p 9425   # LaunchDaemon, starts at boot
+curl -s http://localhost:9425/json | head -c 200
+```
+
+Then on daphne set `MACMON_STUDIO_URL=http://studio.local:9425/json` in
+`.env` and `bin/deploy`. The server answers anyone on the LAN with
+studio's power and CPU metrics, nothing else. When studio is asleep or
+off, polls fail and its series reads as unknown. `sudo macmon serve
+--uninstall` removes it.
 
 ## Notes
 
