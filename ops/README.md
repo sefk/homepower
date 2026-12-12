@@ -211,12 +211,14 @@ while the collectors write; ~37 MB, ~4 s) to
 `/Volumes/ext1/homepower_backups/homepower-YYYY-MM-DD.sqlite3.gz`, then
 prunes: every backup from the last 7 days, plus the first of each ISO week
 for a year. It refuses to run if the directory is missing, so an
-unmounted drive fails the job instead of filling the boot disk. Each
-backup is then copied to the Synology's `Archive` share under `homepower/`
-(unencrypted; the NAS mirrors that share offsite), with the same
-retention. The share is mounted for the copy, or an existing mount (Finder,
-`claude-backup`) is reused; if the NAS is unreachable the local backup
-stands and the job exits non-zero. `--no-archive` skips the copy. A
+unmounted drive fails the job instead of filling the boot disk. The same
+checked snapshot, uncompressed, then goes offsite through sef-dotfiles'
+`restic-archive homepower`: an encrypted restic repo at
+`Archive/restic/homepower` on the Synology, which the NAS mirrors offsite
+(14 daily, 52 weekly, 60 monthly snapshots; the local-redirector
+dashboard's Backups row shows how it's doing). If that fails the local
+backup stands and the job exits non-zero. `--no-archive` skips it. The old
+unencrypted copies under `Archive/homepower/` are no longer written. A
 LaunchAgent runs it daily at 3:45am, after `claude-backup`'s 3:30 run on
 the same share (a missed run fires on wake):
 
@@ -234,7 +236,11 @@ allowed. **System Settings → Privacy & Security → Files & Folders** →
 python → **Removable Volumes** (or approve the prompt when it appears).
 Redo after a python path change.
 
-Restore (from either copy): stop the service, `gunzip -c <backup> > db.sqlite3`, delete any
+Restore offsite: `~/bin/restic-archive homepower -- restore latest --target /tmp/r`
+gives `/tmp/r/homepower.sqlite3` (uncompressed); `-- snapshots` lists the rest.
+
+Restore (from either copy): stop the service, put the backup in place as
+`db.sqlite3` (`gunzip -c` a local one first), delete any
 `db.sqlite3-wal`/`-shm` left beside it, start the service.
 
 ## Eagle 3 uploader (grid source)

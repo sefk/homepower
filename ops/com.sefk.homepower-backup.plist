@@ -20,7 +20,7 @@
     <key>WorkingDirectory</key>
     <string>/Users/sefk/src/homepower</string>
 
-    <!-- Daily at 3:45am (after claude-backup's 3:30 run, which uses the same share); launchd runs a missed one on wake -->
+    <!-- Daily at 3:45am (after claude-backup's 3:30 restic run); launchd runs a missed one on wake -->
     <key>StartCalendarInterval</key>
     <dict>
         <key>Hour</key>

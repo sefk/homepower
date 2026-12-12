@@ -6,11 +6,11 @@ from datetime import date, timedelta
 
 import pytest
 from django.core.management import CommandError, call_command
+from django.utils import timezone
 
 from core.management.commands.backup_db import (
     backup_day,
     backup_name,
-    mirror,
     prune,
     to_prune,
 )
@@ -80,51 +80,53 @@ class TestCommand:
             call_command("backup_db", dest=tmp_path / "nope", no_archive=True)
 
 
-class TestArchive:
-    def test_mirror_copies_and_leaves_no_partial(self, tmp_path):
-        src = tmp_path / backup_name(TODAY)
-        src.write_bytes(b"data")
-        mirror(src, tmp_path / "share" / "homepower")
-        copied = list((tmp_path / "share" / "homepower").iterdir())
-        assert [p.name for p in copied] == [src.name]
-        assert copied[0].read_bytes() == b"data"
-
-    def test_prune_applies_the_same_schedule(self, tmp_path):
-        old = tmp_path / backup_name(date(2020, 1, 6))
-        old.write_bytes(b"")
-        recent = tmp_path / backup_name(TODAY)
-        recent.write_bytes(b"")
-        assert prune(tmp_path, TODAY) == [old.name]
-        assert recent.exists()
+def fake_archive(tmp_path, exit_code=0):
+    """A stand-in restic-archive that records its arguments and copies the
+    file it is given, so a test can check what would have gone offsite."""
+    script = tmp_path / "restic-archive"
+    lines = ["#!/bin/sh", f'echo "$@" > {tmp_path}/args', f'cp "$3" {tmp_path}/offsite.sqlite3']
+    if exit_code:
+        lines.append('echo "FATAL: share unreachable" >&2')
+    script.write_text("\n".join([*lines, f"exit {exit_code}", ""]))
+    script.chmod(0o755)
+    return script
 
 
 @pytest.mark.django_db(transaction=True)
-def test_unreachable_share_fails_after_local_backup(tmp_path, monkeypatch):
-    import subprocess
+class TestArchive:
+    def test_sends_checked_uncompressed_snapshot(self, tmp_path):
+        dest, fake = tmp_path / "dest", tmp_path / "fake"
+        dest.mkdir()
+        fake.mkdir()
+        Milestone.objects.create(date=TODAY, label="offsite test")
+        call_command("backup_db", dest=dest, restic_archive=fake_archive(fake))
+        args = (fake / "args").read_text().split()
+        assert args[:2] == ["homepower", "--file"]
+        assert args[3:] == ["--name", "homepower.sqlite3"]
+        conn = sqlite3.connect(fake / "offsite.sqlite3")
+        labels = [r[0] for r in conn.execute("select label from core_milestone")]
+        conn.close()
+        assert "offsite test" in labels
+        assert [p.name for p in dest.iterdir()] == [backup_name(timezone.localdate())]
 
-    from core.management.commands import backup_db
+    def test_failure_keeps_local_backup(self, tmp_path):
+        dest, fake = tmp_path / "dest", tmp_path / "fake"
+        dest.mkdir()
+        fake.mkdir()
+        with pytest.raises(CommandError, match="share unreachable"):
+            call_command("backup_db", dest=dest, restic_archive=fake_archive(fake, 1))
+        assert len(list(dest.iterdir())) == 1  # local backup stands
 
-    monkeypatch.setattr(
-        backup_db.subprocess, "run",
-        lambda *a, **k: subprocess.CompletedProcess(a, 64, "", "no route"),
-    )
-    with pytest.raises(CommandError, match="could not mount"):
-        call_command("backup_db", dest=tmp_path)
-    assert len(list(tmp_path.iterdir())) == 1  # local backup stands
+    def test_missing_script_fails_after_local_backup(self, tmp_path):
+        with pytest.raises(CommandError, match="offsite copy failed"):
+            call_command("backup_db", dest=tmp_path, restic_archive=tmp_path / "nope")
+        assert len(list(tmp_path.iterdir())) == 1
 
 
-def test_existing_mount_matches_share_case_insensitively(monkeypatch):
-    import subprocess
-
-    from core.management.commands import backup_db
-
-    listing = (
-        "//GUEST:@synology.local/Archive on /Users/x/mnt (smbfs, nodev)\n"
-        "//GUEST:@Synology._smb._tcp.local./Backup on /Volumes/tm (smbfs)\n"
-    )
-    monkeypatch.setattr(
-        backup_db.subprocess, "run",
-        lambda *a, **k: subprocess.CompletedProcess(a, 0, listing, ""),
-    )
-    assert str(backup_db.existing_mount("//GUEST@Synology.local/archive")) == "/Users/x/mnt"
-    assert backup_db.existing_mount("//GUEST@synology.local/Other") is None
+def test_prune_applies_the_schedule(tmp_path):
+    old = tmp_path / backup_name(date(2020, 1, 6))
+    old.write_bytes(b"")
+    recent = tmp_path / backup_name(TODAY)
+    recent.write_bytes(b"")
+    assert prune(tmp_path, TODAY) == [old.name]
+    assert recent.exists()
